@@ -31,19 +31,38 @@ class Plugboard:
     """Swaps up to 10 distinct letter pairs, such as AB and CD."""
 
     def __init__(self, pairs=()):
-        # TODO 1: Create _mapping and _pairs, as immutable tuples.
-        # Validate that each pair has distinct A-Z letters, no letter is
-        # used twice, and there are at most 10 pairs.
-        raise NotImplementedError("TODO 1: Plugboard.__init__")
+        pairs = list(pairs)
+        if len(pairs) > 10:
+            raise ValueError("Plugboard letters must be distinct and unused")
+        
+        mapping = list(range(26))
+        used = []
+        clean_pairs = []
+
+        for pair in pairs:
+            pair = pair.upper()
+            if len(pair) != 2 or pair[0] == pair[1]:
+                raise ValueError("Plugboard letters must be distinct and unused")
+            if pair[0] in used or pair[1] in used:
+                raise ValueError("Plugboard letters must be distinct and unused")
+            used.append(pair[0])
+            used.append(pair[1])
+
+            a = _index(pair[0])
+            b = _index(pair[1])
+            mapping[a] = b
+            mapping[b] = a
+            clean_pairs.append("".join(sorted(pair)))
+
+        self._mapping = tuple(mapping)
+        self._pairs = tuple(sorted(clean_pairs))
 
     @property
     def pairs(self):
-        # TODO 1: Return an immutable list of normalized pairs.
-        raise NotImplementedError("TODO 1: Plugboard.pairs")
+        return self._pairs
 
     def swap(self, signal):
-        # TODO 1: Given integer 0..25, return the corresponding output.
-        raise NotImplementedError("TODO 1: Plugboard.swap")
+        return self._mapping[signal]
 
 
 class Rotor:
@@ -66,32 +85,28 @@ class Rotor:
 
     @property
     def position(self):
-        # TODO 2: Return visible window letter, e.g., 'D'.
-        raise NotImplementedError("TODO 2: Rotor.position getter")
+        return ALPHABET[self._position]
 
     @position.setter
     def position(self, letter):
-        # TODO 2: Validate one A-Z letter (accept lowercase too), and store
-        # its index in self._position. Reject nonstrings and invalid letters.
-        raise NotImplementedError("TODO 2: Rotor.position setter")
+        if not isinstance(letter, str):
+            raise ValueError("Expected one uppercase letter A-Z")
+        self._position = _index(letter.upper())
 
     @property
     def at_notch(self):
-        # TODO 3: Return True if visible window equals the notch letter.
-        raise NotImplementedError("TODO 3: Rotor.at_notch")
+        return self._position ==  self._notch
 
     def advance(self):
-        # TODO 3: Move forward once, wrapping Z to A.
-        raise NotImplementedError("TODO 3: Rotor.advance")
-
+        self._position = (self._position + 1) % 26
+        
     def forward(self, signal):
-        # TODO 4: offset = self._position (ring is fixed at A).
-        # Apply forward permutation at (signal+offset)%26; subtract offset.
-        raise NotImplementedError("TODO 4: Rotor.forward")
+        offset = self._position
+        return (self._forward[(signal + offset) % 26] - offset) % 26
 
     def backward(self, signal):
-        # TODO 4: Same formula, using self._reverse for inverse traversal.
-        raise NotImplementedError("TODO 4: Rotor.backward")
+        offset = self._position
+        return (self._reverse[(signal + offset) % 26] - offset) % 26
 
 
 class Reflector:
@@ -152,7 +167,7 @@ def make_machine(positions="AAA", pairs=(), order=("I", "II", "III")):
         _index(letter)
     rotors = []
     for name, letter in zip(order, positions):
-        if name not in ROTOR_SPECS:
+        if name not in ROTOR_SPECS:   
             raise ValueError(f"Unknown rotor: {name}")
         wiring, notch = ROTOR_SPECS[name]
         rotors.append(Rotor(name, wiring, notch, position=letter))
@@ -174,3 +189,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
