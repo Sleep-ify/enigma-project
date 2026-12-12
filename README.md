@@ -118,3 +118,7 @@ python run_b.py
 - This is a simplified, Bombe-inspired teaching model, not a faithful simulation of the real Turing–Welchman Bombe.
 - Intercept B only searches a short guided list of starting windows (AAA, PRA, ZZZ).
 - A surviving stop is only a partial plugboard hypothesis; some menu edges may remain unchecked.
+
+## 10. Acknowledgements
+
+I used an AI assistant (Claude) for hints, explanations, checking my work and grammar. The code and answers are my own work.

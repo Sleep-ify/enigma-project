@@ -10,3 +10,6 @@ import time
 start = time.perf_counter()
 attack.search_no_plugboard(orders=order)
 print('B3.3 time:', round(time.perf_counter() - start, 2), 'seconds')
+
+from enigma_starter_simplified import make_machine
+print('B2.4 plaintext:', make_machine(positions='MCK').process_text('CLLRHUOGSYSDBJNMEBPBEVSGHYBSB'))
