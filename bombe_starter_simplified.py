@@ -39,6 +39,13 @@ def normalize(text: str) -> str:
 
 
 def crib_alignments(ciphertext: str, crib: str) -> list[int]:
+    """Return zero-based crib offsets without a same-letter collision.
+
+    >>> crib_alignments('QAXD', 'AB')
+    [0, 2]
+    >>> crib_alignments('AXYZ', 'A')
+    [1, 2, 3]
+    """
     result = []
     for offset in range(len(ciphertext) - len(crib) + 1):
         ok = True
@@ -48,6 +55,7 @@ def crib_alignments(ciphertext: str, crib: str) -> list[int]:
         if ok:
             result.append(offset)
     return result
+
 
 
 class CribMenu:
@@ -106,14 +114,37 @@ def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -
     No plugboard. Rotor stepping occurs once BEFORE each table is sampled.
     It reuses Phase 1's public Rotor interface, not private machine fields.
     """
-    # TODO 4: Construct three Phase 1 Rotor objects and a Reflector.
-    # For i in range(last_index + 1):
-    #   * check notch states BEFORE movement
-    #   * advance the necessary rotors
-    #   * for every contact x=0..25, calculate rotor-only transformation
-    #     R_i(x) using forward rotor trip, reflector, backward rotor trip
-    # Return a list of length last_index+1, each a tuple of 26 indices.
-    raise NotImplementedError('TODO 4: _core_tables')
+    w0, n0 = ROTOR_SPECS[order[0]]
+    w1, n1 = ROTOR_SPECS[order[1]]
+    w2, n2 = ROTOR_SPECS[order[2]]
+    left = Rotor(order[0], w0, n0, position=positions[0])
+    middle = Rotor(order[1], w1, n1, position=positions[1])
+    right = Rotor(order[2], w2, n2, position=positions[2])
+    reflector = Reflector(REFLECTOR_B)
+
+    tables = []
+    for i in range(last_index + 1):
+        # Step BEFORE sampling (same order as Phase 1 _step_rotors).
+        right_at_notch = right.at_notch
+        middle_at_notch = middle.at_notch
+        if middle_at_notch:
+            left.advance()
+        if right_at_notch or middle_at_notch:
+            middle.advance()
+        right.advance()
+
+        table = []
+        for x in range(26):
+            signal = right.forward(x)
+            signal = middle.forward(signal)
+            signal = left.forward(signal)
+            signal = reflector.reflect(signal)
+            signal = left.backward(signal)
+            signal = middle.backward(signal)
+            signal = right.backward(signal)
+            table.append(signal)
+        tables.append(tuple(table))
+    return tables
 
 
 def _assign(mapping: dict[str, str], a: str, b: str) -> bool:
@@ -196,15 +227,45 @@ class BombeSimulator:
         An unvisited edge remains UNCHECKED; a success is a *possible* stop,
         not proof that a complete plugboard consistent with the crib exists.
         """
-        # TODO 5: Build rotor-only permutation tables with _core_tables.
-        # Let S be the unknown reciprocal plugboard, R_i the rotor+reflector
-        # core at absolute index i: S(C_i) = R_i(S(P_i)).
-        # Begin with S(test_letter)=guessed_partner and its reciprocal.
-        # Propagate until nothing new is learned. Contradictions must raise
-        # ValueError. Reject > max_pairs nontrivial swaps.
-        # Return partial mapping, pair list, fixed letters, and counts of
-        # checked / unresolved menu edges (see instructor specification).
-        raise NotImplementedError('TODO 5: BombeSimulator.propagate')
+        tables = _core_tables(order, positions, menu.edges[-1][0])
+        mapping = {}
+        _assign(mapping, test_letter, guessed_partner)
+
+        changed = True
+        while changed:
+            changed = False
+            for i, p, c in menu.edges:
+                if p in mapping:
+                    out = ALPHABET[tables[i][ALPHABET.index(mapping[p])]]
+                    if _assign(mapping, c, out):
+                        changed = True
+                if c in mapping:
+                    out = ALPHABET[tables[i][ALPHABET.index(mapping[c])]]
+                    if _assign(mapping, p, out):
+                        changed = True
+            if _pair_count(mapping) > max_pairs:
+                raise ValueError('Too many plugboard pairs')
+
+        checked = 0
+        for i, p, c in menu.edges:
+            if p in mapping and c in mapping:
+                checked += 1
+
+        pairs = []
+        fixed = []
+        for a in sorted(mapping):
+            if mapping[a] == a:
+                fixed.append(a)
+            elif a < mapping[a]:
+                pairs.append(a + mapping[a])
+
+        return {
+            'mapping': dict(mapping),
+            'pairs': tuple(pairs),
+            'fixed': tuple(fixed),
+            'checked_edges': checked,
+            'unresolved_edges': len(menu.edges) - checked,
+        }
 
     def run_menu(self, menu: CribMenu, order: tuple[str, str, str],
                  positions_to_try, test_letter: str | None = None,
@@ -214,10 +275,26 @@ class BombeSimulator:
         Recommended initial exercise: supply 2-5 possible initial windows, NOT
         all 17,576. The optional partner list enables a classroom hypothesis.
         """
-        # TODO 6: For each candidate starting window and each hypothesized
-        # partner, call propagate(). Discard contradictions and report all
-        # surviving partial hypotheses. Never claim they are complete keys.
-        raise NotImplementedError('TODO 6: BombeSimulator.run_menu')
+        if test_letter is None:
+            test_letter = menu.suggested_test_letter()
+
+        stops = []
+        for windows in positions_to_try:
+            for partner in partners:
+                try:
+                    result = self.propagate(menu, order, windows, test_letter,
+                                            partner, max_pairs)
+                except ValueError:
+                    continue
+                stop = {
+                    'order': tuple(order),
+                    'positions': windows,
+                    'test_letter': test_letter,
+                    'guessed_partner': partner,
+                }
+                stop.update(result)
+                stops.append(stop)
+        return stops
 
 
 class CandidateChecker:
@@ -231,10 +308,17 @@ class CandidateChecker:
         self._ciphertext = normalize(ciphertext)
 
     def check(self, order: tuple[str, str, str], positions: str, pairs=()) -> dict:
-        # TODO 7: Build a fresh completed Phase 1 machine with ALL proposed
-        # plugboard pairs, decrypt the ciphertext, and check its crib slice.
-        # Return a dict matching the documented instructor interface.
-        raise NotImplementedError('TODO 7: CandidateChecker.check')
+        machine = make_machine(positions=positions, pairs=pairs, order=order)
+        plaintext = machine.process_text(self._ciphertext)
+        start = self.menu.offset
+        end = start + len(self.menu.crib)
+        return {
+            'matches_crib': plaintext[start:end] == self.menu.crib,
+            'plaintext': plaintext,
+            'order': tuple(order),
+            'positions': positions,
+            'pairs': tuple(pairs),
+        }
 
 
 def main():
