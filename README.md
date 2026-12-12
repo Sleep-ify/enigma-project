@@ -9,6 +9,7 @@ The main purpose of this project is to understand how the Enigma machine works a
 ## 2. Files
 
 - `enigma.py` – the Enigma simulator
+- `enigma_starter_simplified.py` – identical copy of `enigma.py`, kept because Phase 2 imports it by this name
 - `test_enigma_public_simplified.py` – the public reference tests (provided)
 - `test_enigma_student.py` – my own tests
 
@@ -84,3 +85,36 @@ The program can be checked using the reference test messages:
 Other tests check invalid plugboard pairs, rotor positions, forward and backward conversion, rotor double-stepping, and encryption/decryption.
 
 These tests help make sure that each part works correctly and that the machine produces the expected results.
+
+## 9. Phase 2: Bombe-Inspired Codebreaking
+
+Phase 2 uses the Phase 1 Enigma simulator to recover unknown settings from intercepted messages using cribs, an exhaustive search, and plugboard constraint propagation.
+
+### Phase 2 Files
+
+- `bombe_starter_simplified.py` – the Bombe-inspired codebreaker (TODOs 1–7)
+- `test_bombe_public_simplified.py` – the public Phase 2 tests (provided)
+- `test_bombe_student.py` – my own Phase 2 tests
+- `phase2_intercepts_simplified.txt` – the two classroom intercepts (provided)
+- `run_a.py` – reproduces the Intercept A results
+- `run_b.py` – reproduces the Intercept B results
+
+### How to Run Phase 2
+
+```bash
+python -m doctest -v bombe_starter_simplified.py
+python -m unittest -v test_bombe_public_simplified.py test_bombe_student.py
+python run_a.py
+python run_b.py
+```
+
+### Results
+
+- Intercept A: rotor order I-II-III, starting windows MCK, crib at offset 0. Plaintext: WETTERVORHERSAGEFOLGTAMMORGEN.
+- Intercept B: window PRA with plugboard pairs AT, EN, RS. Plaintext: WETTERVORHERSAGEFOLGTAMMORGEN.
+
+### Phase 2 Limitations
+
+- This is a simplified, Bombe-inspired teaching model, not a faithful simulation of the real Turing–Welchman Bombe.
+- Intercept B only searches a short guided list of starting windows (AAA, PRA, ZZZ).
+- A surviving stop is only a partial plugboard hypothesis; some menu edges may remain unchecked.
