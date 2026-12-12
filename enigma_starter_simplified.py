@@ -34,7 +34,7 @@ class Plugboard:
         pairs = list(pairs)
         if len(pairs) > 10:
             raise ValueError("Plugboard letters must be distinct and unused")
-        
+
         mapping = list(range(26))
         used = []
         clean_pairs = []
@@ -59,9 +59,11 @@ class Plugboard:
 
     @property
     def pairs(self):
+        """Return the plugboard pairs as a tuple."""
         return self._pairs
 
     def swap(self, signal):
+        """Return the partner of signal, or signal itself if it is not paired."""
         return self._mapping[signal]
 
 
@@ -81,30 +83,37 @@ class Rotor:
 
     @property
     def name(self):
+        """Return the rotor's name."""
         return self._name
 
     @property
     def position(self):
+        """Return the current rotor position as a letter."""
         return ALPHABET[self._position]
 
     @position.setter
     def position(self, letter):
+        """Set the rotor position after checking the letter is valid."""
         if not isinstance(letter, str):
             raise ValueError("Expected one uppercase letter A-Z")
         self._position = _index(letter.upper())
 
     @property
     def at_notch(self):
-        return self._position ==  self._notch
+        """Return whether the rotor is currently at its notch."""
+        return self._position == self._notch
 
     def advance(self):
+        """Move the rotor forward by one position, wrapping from Z to A."""
         self._position = (self._position + 1) % 26
-        
+
     def forward(self, signal):
+        """Pass the signal through the rotor in the forward direction."""
         offset = self._position
         return (self._forward[(signal + offset) % 26] - offset) % 26
 
     def backward(self, signal):
+        """Pass the signal through the rotor in the backward direction."""
         offset = self._position
         return (self._reverse[(signal + offset) % 26] - offset) % 26
 
@@ -120,6 +129,7 @@ class Reflector:
         self._mapping = mapping
 
     def reflect(self, signal):
+        """Return the reflected signal number."""
         return self._mapping[signal]
 
 
@@ -138,9 +148,11 @@ class EnigmaMachine:
 
     @property
     def positions(self):
+        """Return the current positions of all three rotors, e.g. 'ADU'."""
         return self._left.position + self._middle.position + self._right.position
 
     def set_positions(self, letters):
+        """Validate and reset all three rotor positions."""
         if not isinstance(letters, str) or len(letters) != 3:
             raise ValueError("Starting windows must be three letters")
         letters = letters.upper()
@@ -160,6 +172,7 @@ class EnigmaMachine:
         self._right.advance()
 
     def encipher_letter(self, letter):
+        """Advance the rotors and encrypt one letter."""
         signal = _index(letter.upper())
         self._step_rotors()
         signal = self._plugboard.swap(signal)
@@ -174,6 +187,7 @@ class EnigmaMachine:
         return ALPHABET[signal]
 
     def process_text(self, message):
+        """Encrypt the text while ignoring non-letter characters."""
         result = ""
         for ch in message.upper():
             if ch in ALPHABET:
@@ -192,7 +206,7 @@ def make_machine(positions="AAA", pairs=(), order=("I", "II", "III")):
         _index(letter)
     rotors = []
     for name, letter in zip(order, positions):
-        if name not in ROTOR_SPECS:   
+        if name not in ROTOR_SPECS:
             raise ValueError(f"Unknown rotor: {name}")
         wiring, notch = ROTOR_SPECS[name]
         rotors.append(Rotor(name, wiring, notch, position=letter))
@@ -214,4 +228,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
