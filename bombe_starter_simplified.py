@@ -39,17 +39,15 @@ def normalize(text: str) -> str:
 
 
 def crib_alignments(ciphertext: str, crib: str) -> list[int]:
-    """Return zero-based crib offsets without a same-letter collision.
-
-    >>> crib_alignments('QAXD', 'AB')
-    [0, 2]
-    >>> crib_alignments('AXYZ', 'A')
-    [1, 2, 3]
-    """
-    # TODO 1: Slide the crib over the ciphertext. Discard every offset
-    # with any plaintext/ciphertext letter collision (Enigma never
-    # enciphers a letter to itself). Return sorted zero-based offsets.
-    raise NotImplementedError('TODO 1: crib_alignments')
+    result = []
+    for offset in range(len(ciphertext) - len(crib) + 1):
+        ok = True
+        for j in range(len(crib)):
+            if crib[j] == ciphertext[offset + j]:
+                ok = False
+        if ok:
+            result.append(offset)
+    return result
 
 
 class CribMenu:
@@ -88,13 +86,18 @@ class CribMenu:
 
     def degrees(self) -> dict[str, int]:
         """Count incident edges; a repeated letter may make a useful test letter."""
-        # TODO 2: Return the incident edge count for each letter.
-        raise NotImplementedError('TODO 2: CribMenu.degrees')
+        counts = Counter()
+        for index, p, c in self._edges:
+            counts[p] += 1
+            counts[c] += 1
+        return dict(counts)
 
     def suggested_test_letter(self) -> str:
         """Choose a frequently occurring letter in the menu (ties alphabetical)."""
-        # TODO 2: Prefer the highest-degree letter; alphabetically on ties.
-        raise NotImplementedError('TODO 2: suggested_test_letter')
+        deg = self.degrees()
+        best = max(deg.values())
+        candidates = [letter for letter in deg if deg[letter] == best]
+        return min(candidates)
 
 
 def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -> list[tuple[int, ...]]:
@@ -164,12 +167,23 @@ class BombeSimulator:
         >>> c = make_machine(positions='ABC').process_text('HELLOWORLD')
         >>> ('I', 'II', 'III'), 'ABC', 0  # doctest: +SKIP
         """
-        # TODO 3: Exhaustively try each allowed rotor order, three-letter
-        # starting windows, and valid crib offset using make_machine(...).
-        # Decrypt from index 0, since stepping before the crib still matters.
-        # Return ALL matches as (order_tuple, windows, offset), in exploration
-        # order, not just the first match.
-        raise NotImplementedError('TODO 3: search_no_plugboard')
+        if orders is None:
+            orders = list(permutations(('I', 'II', 'III')))
+        if positions is None:
+            positions = [''.join(p) for p in product(ALPHABET, repeat=3)]
+        if offsets is None:
+            offsets = self.alignments()
+
+        matches = []
+        for order in orders:
+            for windows in positions:
+                for offset in offsets:
+                    machine = make_machine(positions=windows, order=order, pairs=())
+                    end = offset + len(self._crib)
+                    decoded = machine.process_text(self._ciphertext[:end])
+                    if decoded[offset:] == self._crib:
+                        matches.append((tuple(order), windows, offset))
+        return matches
 
     def propagate(self, menu: CribMenu, order: tuple[str, str, str], positions: str,
                   test_letter: str, guessed_partner: str, max_pairs: int = 10) -> dict:
